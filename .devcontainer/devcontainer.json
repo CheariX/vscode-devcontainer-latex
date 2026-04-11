@@ -4,6 +4,12 @@
   // "image": "ghcr.io/chearix/vscode-devcontainer-latex:main",
   "customizations": {
     "vscode": {
+      "extensions": [
+        "ExodiusStudios.comment-anchors",
+        "james-yu.latex-workshop",
+        "ltex-plus.vscode-ltex-plus",
+        "tecosaur.latex-utilities"
+      ],
       "settings": {
         "commentAnchors.tags.matchPrefix": [
           "#",
@@ -11,7 +17,6 @@
         ],
         "files.trimTrailingWhitespace": true,
         "java.home": "/usr/lib/jvm/default-java",
-        "latex-workshop.synctex.afterBuild.enabled": true,
         "latex-workshop.latex.recipes": [
           {
             "name": "latexmk",
@@ -22,39 +27,35 @@
         ],
         "latex-workshop.latex.tools": [
           {
-            "name": "latexmk",
-            "command": "latexmk",
             "args": [
-              "-shell-escape",
               "-synctex=1",
               "-interaction=nonstopmode",
               "-file-line-error",
+              "--shell-escape",
               "-pdf",
               "-outdir=%OUTDIR%",
               "%DOC%"
             ],
-            "env": {}
+            "command": "latexmk",
+            "env": {},
+            "name": "latexmk"
           }
         ],
+        "latex-workshop.synctex.afterBuild.enabled": true,
         "latex-workshop.view.pdf.trim": 1,
         "latex-workshop.view.pdf.viewer": "tab",
-        "ltex.ltex-ls.path": "/opt/ltex/",
-        // "ltex.java.path": "/usr/lib/jvm/default-java",
+        "ltex.java.path": "/usr/lib/jvm/default-java",
         "ltex.language": "en-US",
+        // "ltex.language": "de-DE",
         "ltex.latex.commands": {
-          "\\lstinput{}": "ignore",
-          "\\lstinline||": "ignore",
           "\\lstinline{}": "ignore",
+          "\\lstinline||": "ignore",
+          "\\lstinput{}": "ignore",
           "\\moderncvtheme{}": "ignore"
         },
+        "ltex.ltex-ls.path": "/opt/ltex/",
         "telemetry.enableTelemetry": false
-      },
-      "extensions": [
-        "ExodiusStudios.comment-anchors",
-        "james-yu.latex-workshop",
-        "ltex-plus.vscode-ltex-plus",
-        "tecosaur.latex-utilities"
-      ]
+      }
     }
   },
   "features": {

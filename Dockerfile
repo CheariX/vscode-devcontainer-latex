@@ -44,6 +44,7 @@ RUN apt-get update \
         hunspell \
         hunspell-de-de \
         hunspell-tools \
+        inkscape \
         latexmk \
         libhunspell-dev \
         lmodern \

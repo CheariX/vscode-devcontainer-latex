@@ -31,7 +31,7 @@ RUN source /tmp/arch_env \
        fi
 
 
-FROM mcr.microsoft.com/devcontainers/base:ubuntu-24.04
+FROM mcr.microsoft.com/devcontainers/base:ubuntu26.04
 
 RUN apt-get update \
     && export DEBIAN_FRONTEND=noninteractive \

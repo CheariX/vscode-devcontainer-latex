@@ -1,4 +1,5 @@
 \documentclass{article}
+\usepackage{minted}
 
 \begin{document}
 
@@ -25,6 +26,17 @@ And a brief list:
 \end{itemize}
 You easily can detected grammatic and speling errors. % NOTE: These errors are intented.
 VS Code underlines them in your editor and provides suggestions.
+
+\section{Listings}
+
+A simple minted listing to indicate that compilation works.
+
+\begin{minted}{python}
+def myFunction(param):
+	return param + 1
+
+myFunction(5)
+\end{minted}
 
 % !SECTION
 \section{Conclusion}

@@ -59,7 +59,7 @@ jobs:
 
       - name: Test LaTeX compilation
         run: |
-          docker run --rm -v ${{ github.workspace }}:/workspace ${{ steps.image.outputs.test_tag }} latexmk -shell-escape -synctex=1 -interaction=nonstopmode -file-line-error -pdf -outdir=/workspace /workspace/example.tex
+          docker run --rm -v ${{ github.workspace }}:/workspace -w /workspace ${{ steps.image.outputs.test_tag }} latexmk -shell-escape -synctex=1 -interaction=nonstopmode -file-line-error -pdf example.tex
 
       - name: Build and push Docker image
         if: github.event_name != 'pull_request'

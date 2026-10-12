@@ -1,0 +1,4 @@
+# apt/apk package versions are deliberately not pinned (base image and distro decide)
+ignored:
+  - DL3008
+  - DL3018

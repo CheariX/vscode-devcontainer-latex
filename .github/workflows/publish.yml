@@ -1,4 +1,4 @@
-name: Build and Push Multi-Arch Docker Image
+name: Build, test and publish
 
 on:
   push:
@@ -7,65 +7,234 @@ on:
     branches: [ main ]
   workflow_dispatch:
   schedule:
-    - cron: '0 11 11 1,4,7,10 *' # quarterly builds on the 11th at 11:00 UTC
+    # Monthly on the 11th at 11:00 UTC. GitHub disables schedules after 60 days without repo activity.
+    - cron: '0 11 11 * *'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   REGISTRY: ghcr.io
-  IMAGE_NAME: ${{ github.repository }}
+
+permissions:
+  contents: read
 
 jobs:
-  build-and-push:
-    runs-on: ubuntu-latest
+  # Compute tags/labels once so build and merge jobs use the same date
+  prepare:
+    runs-on: ubuntu-24.04
+    outputs:
+      image: ${{ steps.vars.outputs.image }}
+      tags: ${{ steps.meta.outputs.tags }}
+      labels: ${{ steps.meta.outputs.labels }}
+      annotations: ${{ steps.meta.outputs.annotations }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Lint Containerfile
+        uses: hadolint/hadolint-action@v3.5.0
+        with:
+          dockerfile: Containerfile
+          config: .hadolint.yaml
+          failure-threshold: warning
+
+      - name: Image name and TeX Live year
+        id: vars
+        run: |
+          echo "image=${REGISTRY}/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+          # The Containerfile is the single source of the TL year
+          tl_year=$(sed -n 's/^ARG TL_YEAR=//p' Containerfile)
+          test -n "$tl_year"
+          echo "tl_year=${tl_year}" >> "$GITHUB_OUTPUT"
+
+      - name: Docker metadata
+        id: meta
+        uses: docker/metadata-action@v6
+        env:
+          DOCKER_METADATA_ANNOTATIONS_LEVELS: index
+        with:
+          images: ${{ steps.vars.outputs.image }}
+          # TL year and date only from the default branch, so builds of other branches don't move them.
+          # priority=1000: this tag becomes org.opencontainers.image.version
+          tags: |
+            type=raw,value=${{ steps.vars.outputs.tl_year }},enable={{is_default_branch}}
+            type=raw,value=${{ steps.vars.outputs.tl_year }}-{{date 'YYYYMMDD'}},enable={{is_default_branch}},priority=1000
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=ref,event=branch
+            type=sha
+          labels: |
+            org.opencontainers.image.title=vscode-devcontainer-latex
+            org.opencontainers.image.description=VS Code devcontainer with TeX Live ${{ steps.vars.outputs.tl_year }} (scheme-full), LTeX+ and minted
+
+  build:
+    needs: prepare
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 300
     permissions:
       contents: read
       packages: write
-
+    env:
+      IMAGE: ${{ needs.prepare.outputs.image }}
+      PUSH: ${{ github.event_name != 'pull_request' }}
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Set up QEMU
-        uses: docker/setup-qemu-action@v3
-
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
-
-      - name: Prepare image names
-        id: image
+      # Runners only guarantee 14 GB; the TL layer (~5 GB) is written several times
+      - name: Free disk space
         run: |
-          image_name=$(echo '${{ env.IMAGE_NAME }}' | tr '[:upper:]' '[:lower:]')
-          echo "image_name=${image_name}" >> "$GITHUB_OUTPUT"
-          echo "test_tag=${image_name}:test" >> "$GITHUB_OUTPUT"
+          df -h /
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup \
+            /opt/hostedtoolcache/CodeQL /usr/share/swift /usr/local/share/powershell
+          df -h /
 
-      - name: Log in to the Container registry
-        if: github.event_name != 'pull_request'
-        uses: docker/login-action@v3
+      - uses: actions/checkout@v7
+
+      - uses: docker/setup-buildx-action@v4
+
+      - name: Log in to GHCR
+        if: env.PUSH == 'true'
+        uses: docker/login-action@v4
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Extract metadata (tags, labels) for Docker
-        id: meta
-        uses: docker/metadata-action@v5
+      # Registry cache instead of type=gha: the GHA cache is limited to 10 GB per repo
+      - name: Build (PR, local)
+        if: env.PUSH != 'true'
+        uses: docker/build-push-action@v7
         with:
-          images: ${{ env.REGISTRY }}/${{ steps.image.outputs.image_name }}
-
-      - name: Build and export to Docker
-        uses: docker/build-push-action@v4
-        with:
+          file: Containerfile
+          platforms: linux/${{ matrix.arch }}
           load: true
-          tags: ${{ steps.image.outputs.test_tag }}
+          tags: ${{ env.IMAGE }}:test
+          labels: ${{ needs.prepare.outputs.labels }}
+          cache-from: type=registry,ref=${{ env.IMAGE }}:buildcache-${{ matrix.arch }}
 
-      - name: Test LaTeX compilation
-        run: |
-          docker run --rm -v ${{ github.workspace }}:/workspace -w /workspace ${{ steps.image.outputs.test_tag }} latexmk -shell-escape -synctex=1 -interaction=nonstopmode -file-line-error -pdf example.tex
-
-      - name: Build and push Docker image
-        if: github.event_name != 'pull_request'
-        uses: docker/build-push-action@v4
+      - name: Build and push by digest
+        id: build
+        if: env.PUSH == 'true'
+        uses: docker/build-push-action@v7
         with:
-          push: true
-          platforms: linux/amd64,linux/arm64
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
+          file: Containerfile
+          platforms: linux/${{ matrix.arch }}
+          labels: ${{ needs.prepare.outputs.labels }}
+          outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true
+          cache-from: type=registry,ref=${{ env.IMAGE }}:buildcache-${{ matrix.arch }}
+          cache-to: type=registry,ref=${{ env.IMAGE }}:buildcache-${{ matrix.arch }},mode=max
+          sbom: true
+          provenance: mode=max
+
+      # No additional load: pull the pushed image by digest and test exactly that
+      - name: Select image under test
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          if [ "$PUSH" = true ]; then
+            img="${IMAGE}@${DIGEST}"
+            docker pull "$img"
+          else
+            img="${IMAGE}:test"
+          fi
+          echo "IMG=$img" >> "$GITHUB_ENV"
+
+      # VS Code would silently ignore invalid JSON
+      - name: Check devcontainer.metadata label
+        run: |
+          docker inspect -f '{{ index .Config.Labels "devcontainer.metadata" }}' "$IMG" \
+            | jq -e 'length >= 4 and any(.[]; .customizations.vscode.extensions != null)'
+
+      - name: Test
+        run: make test IMG="$IMG"
+
+      - name: Disk usage
+        if: always()
+        run: df -h /
+
+      - name: Export digest
+        if: env.PUSH == 'true'
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          mkdir -p "${RUNNER_TEMP}/digests"
+          touch "${RUNNER_TEMP}/digests/${DIGEST#sha256:}"
+
+      - name: Upload digest
+        if: env.PUSH == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: digests-${{ matrix.arch }}
+          path: ${{ runner.temp }}/digests/*
+          if-no-files-found: error
+          retention-days: 1
+
+  # Only tested digests get tags
+  merge:
+    if: github.event_name != 'pull_request'
+    needs: [ prepare, build ]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ${{ needs.prepare.outputs.image }}
+    steps:
+      - name: Download digests
+        uses: actions/download-artifact@v8
+        with:
+          path: ${{ runner.temp }}/digests
+          pattern: digests-*
+          merge-multiple: true
+
+      - uses: docker/setup-buildx-action@v4
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v4
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Create and push manifest list
+        working-directory: ${{ runner.temp }}/digests
+        env:
+          TAGS: ${{ needs.prepare.outputs.tags }}
+          ANNOTATIONS: ${{ needs.prepare.outputs.annotations }}
+        run: |
+          args=()
+          while IFS= read -r tag; do [ -n "$tag" ] && args+=(-t "$tag"); done <<< "$TAGS"
+          while IFS= read -r ann; do [ -n "$ann" ] && args+=(--annotation "$ann"); done <<< "$ANNOTATIONS"
+          for digest in *; do args+=("${IMAGE}@sha256:${digest}"); done
+          docker buildx imagetools create "${args[@]}"
+
+      - name: Inspect
+        env:
+          TAGS: ${{ needs.prepare.outputs.tags }}
+        run: |
+          tag=$(head -n1 <<< "$TAGS")
+          docker buildx imagetools inspect "$tag"
+          docker buildx imagetools inspect --raw "$tag" \
+            | jq -e '[.manifests[].platform.architecture] | index("amd64") and index("arm64")'
+
+  notify:
+    needs: [ prepare, build, merge ]
+    if: failure() && github.event_name == 'schedule'
+    runs-on: ubuntu-24.04
+    permissions:
+      issues: write
+    steps:
+      - name: Open issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh issue create --repo "$GITHUB_REPOSITORY" \
+            --title "Scheduled build failed ($(date -u +%F))" \
+            --body "The scheduled build, test or publish run failed: ${RUN_URL}"

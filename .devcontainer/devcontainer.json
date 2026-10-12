@@ -1,68 +1,18 @@
 {
+  // Extensions and settings come from the image label devcontainer.metadata.
+  // Deliberately "image" instead of "build": with "build" the Dev Containers CLI reads
+  // the metadata only from the FROM image (base) and overwrites our LABEL.
+  // initializeCommand builds the image on the host first (DOCKER=podman for Podman).
   "name": "LaTeX",
-  "dockerFile": "../Dockerfile",
-  // "image": "ghcr.io/chearix/vscode-devcontainer-latex:main",
-  "customizations": {
-    "vscode": {
-      "extensions": [
-        "ExodiusStudios.comment-anchors",
-        "james-yu.latex-workshop",
-        "ltex-plus.vscode-ltex-plus",
-        "tecosaur.latex-utilities"
-      ],
-      "settings": {
-        "commentAnchors.tags.matchPrefix": [
-          "#",
-          "%"
-        ],
-        "files.trimTrailingWhitespace": true,
-        "java.home": "/usr/lib/jvm/default-java",
-        "latex-workshop.latex.recipes": [
-          {
-            "name": "latexmk",
-            "tools": [
-              "latexmk"
-            ]
-          }
-        ],
-        "latex-workshop.latex.tools": [
-          {
-            "args": [
-              "-synctex=1",
-              "-interaction=nonstopmode",
-              "-file-line-error",
-              "--shell-escape",
-              "-pdf",
-              "-outdir=%OUTDIR%",
-              "%DOC%"
-            ],
-            "command": "latexmk",
-            "env": {},
-            "name": "latexmk"
-          }
-        ],
-        "latex-workshop.synctex.afterBuild.enabled": true,
-        "latex-workshop.view.pdf.trim": 1,
-        "latex-workshop.view.pdf.viewer": "tab",
-        "ltex.java.path": "/usr/lib/jvm/default-java",
-        "ltex.language": "en-US",
-        // "ltex.language": "de-DE",
-        "ltex.latex.commands": {
-          "\\lstinline{}": "ignore",
-          "\\lstinline||": "ignore",
-          "\\lstinput{}": "ignore",
-          "\\moderncvtheme{}": "ignore"
-        },
-        "ltex.ltex-ls.path": "/opt/ltex/",
-        "telemetry.enableTelemetry": false
-      }
-    }
-  },
-  "features": {
-    // "ghcr.io/devcontainers/features/rust:1": {},
-    // "ghcr.io/lee-orr/rusty-dev-containers/cargo-binstall:0": { "packages": "tex-fmt"}
-  },
-  "remoteUser": "vscode"
+  "image": "vscode-devcontainer-latex:dev",
+  "initializeCommand": [
+    "${localEnv:DOCKER:docker}", "build",
+    "-t", "vscode-devcontainer-latex:dev",
+    "-f", "${localWorkspaceFolder}/Containerfile",
+    "${localWorkspaceFolder}"
+  ]
+  // Instead of building locally: "image": "ghcr.io/chearix/vscode-devcontainer-latex:latest"
+
   // Podman / Fedora Silverblue fix
   // "containerUser": "vscode",
   // "workspaceMount": "source=${localWorkspaceFolder},target=/workspaces/${localWorkspaceFolderBasename},type=bind,Z",

@@ -1,0 +1,16 @@
+% expect: Inhaltsverzeichnis
+% expect: Größe
+\documentclass{article}
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[T1]{fontenc}
+  \usepackage{lmodern}
+\fi
+\usepackage[ngerman]{babel}
+
+\begin{document}
+\tableofcontents
+
+\section{Größe}
+MARKER-babel-de: Äpfel, Öl und Übermut.
+\end{document}

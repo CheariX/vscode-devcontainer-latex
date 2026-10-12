@@ -1,0 +1,19 @@
+% expect: def myFunction
+% expect: MARKER-snippet
+% expect: inline-call
+\documentclass{article}
+\usepackage{minted}
+\setminted{fontsize=\small}
+
+\begin{document}
+MARKER-minted
+
+\begin{minted}[linenos, highlightlines=2, style=friendly]{python}
+def myFunction(param):
+    return param + 1
+\end{minted}
+
+Inline: \mintinline{python}{print("inline-call")}
+
+\inputminted[linenos, firstline=2]{python}{snippet.py}
+\end{document}

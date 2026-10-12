@@ -1,0 +1,14 @@
+% engines: xelatex lualatex
+% font: TeXGyrePagella-Regular
+% font: FiraSans-Regular
+\documentclass{article}
+% By font name instead of file name: tests the TL fontconfig (09-texlive.conf)
+\usepackage{fontspec}
+\setmainfont{TeX Gyre Pagella}
+\setsansfont{Fira Sans}
+
+\begin{document}
+MARKER-fontspec
+
+\textsf{Sans serif mit Umlauten: äöü ß}
+\end{document}

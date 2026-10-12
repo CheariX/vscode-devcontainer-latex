@@ -280,3 +280,6 @@ TSWLatexianTemp*
 *.aux
 *.ist
 .DS_Store
+
+# minted v3
+*.config.minted

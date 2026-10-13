@@ -6,6 +6,16 @@ A ready-to-use VS Code dev container for LaTeX, for `amd64` and `arm64`:
 - **LaTeX Workshop** with a `latexmk` recipe, **LTeX+** (grammar/spell checking, ships offline with `ltex-ls-plus`), LaTeX Utilities, Comment Anchors
 - `inkscape` (for the `svg` package), `pandoc`, `hunspell` (de_DE, en_US), `poppler-utils`
 
+## What changed (2026-10)
+
+TeX Live no longer comes from Ubuntu's `texlive-*` packages. The image now installs **TeX Live 2026 upstream** via `install-tl`. Ubuntu's frozen TeX Live shipped a minted/`latexminted` that is broken with Python 3.14.
+
+If you use the image via `:main` or `:latest`, please note:
+
+- TeX Live lives in `/usr/local/texlive`. Install packages with `sudo tlmgr install <pkg>`, no longer with `apt`.
+- Extensions and settings now come with the image. Your copied `devcontainer.json` keeps working (your values win), but you can shorten it to the minimal example below.
+- New tags: use `:2026` to stay on TeX Live 2026, or `:2026-YYYYMMDD` to pin a build (see [Tags](#tags)).
+
 ## Usage
 
 Create `.devcontainer/devcontainer.json` in your project:
@@ -19,7 +29,7 @@ Create `.devcontainer/devcontainer.json` in your project:
 
 Then run **Dev Containers: Reopen in Container**. Extensions and settings come with the image.
 
-Override settings or skip extensions as needed. Your value in `.devcontainer/devcontainer.json` win per key. Use a leading `-` to exclude an extension:
+Override settings or skip extensions as needed. Your values in `.devcontainer/devcontainer.json` win per key. Use a leading `-` to exclude an extension:
 
 ```jsonc
 {

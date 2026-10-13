@@ -137,12 +137,18 @@ LABEL devcontainer.metadata='[ \
         "commentAnchors.tags.matchPrefix": [ "#", "%" ], \
         "files.trimTrailingWhitespace": true, \
         "latex-workshop.latex.recipes": [ \
-          { "name": "latexmk", "tools": [ "latexmk" ] } \
+          { "name": "latexmk", "tools": [ "latexmk" ] }, \
+          { "name": "latexmk (solution)", "tools": [ "latexmk-solution" ] }, \
+          { "name": "latexmk (document + solution)", "tools": [ "latexmk", "latexmk-solution" ] } \
         ], \
         "latex-workshop.latex.tools": [ \
           { "name": "latexmk", "command": "latexmk", "env": {}, \
             "args": [ "-synctex=1", "-interaction=nonstopmode", "-file-line-error", \
-                      "--shell-escape", "-pdf", "-outdir=%OUTDIR%", "%DOC%" ] } \
+                      "--shell-escape", "-pdf", "-outdir=%OUTDIR%", "%DOC%" ] }, \
+          { "name": "latexmk-solution", "command": "latexmk", "env": {}, \
+            "args": [ "-synctex=1", "-interaction=nonstopmode", "-file-line-error", \
+                      "--shell-escape", "-pdf", "-outdir=%OUTDIR%", \
+                      "-jobname=%DOCFILE%-Solution", "%DOC%" ] } \
         ], \
         "latex-workshop.synctex.afterBuild.enabled": true, \
         "latex-workshop.view.pdf.trim": 1, \

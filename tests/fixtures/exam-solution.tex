@@ -1,0 +1,13 @@
+% Answers only when the jobname ends with "Solution" (recipe "latexmk (solution)")
+\documentclass[a4paper,11pt,addpoints,english]{exam}
+\usepackage{xstring}
+\IfEndWith*{\jobname}{Solution}{\printanswers}{\noprintanswers}
+\begin{document}
+MARKER-exam-solution
+\begin{questions}
+  \question[2] What is $1+1$?
+  \begin{solution}
+    ANSWER-exam-solution
+  \end{solution}
+\end{questions}
+\end{document}

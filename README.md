@@ -3,7 +3,7 @@
 A ready-to-use VS Code dev container for LaTeX, for `amd64` and `arm64`:
 
 - **TeX Live 2026** (`scheme-full`, upstream, without docs/sources), incl. `latexmk`, `biber`, minted v3, ZUGFeRD/XRechnung (`zugferd`)
-- **LaTeX Workshop** with a `latexmk` recipe, **LTeX+** (grammar/spell checking, ships offline with `ltex-ls-plus`), LaTeX Utilities, Comment Anchors
+- **LaTeX Workshop** with `latexmk` recipes (incl. a `<file>-Solution` build), **LTeX+** (grammar/spell checking, ships offline with `ltex-ls-plus`), LaTeX Utilities, Comment Anchors
 - `inkscape` (for the `svg` package), `pandoc`, `hunspell` (de_DE, en_US), `poppler-utils`
 
 ## What changed (2026-10)
@@ -61,6 +61,14 @@ Images are rebuilt monthly and only tagged after the test suite passed.
 
 - Install additional packages with `sudo tlmgr install <pkg>`, **not** with `apt install texlive-*` (that would add a second TeX Live with several GB).
 - minted works without `-shell-escape`. The recipe still passes `--shell-escape` because the `svg` package needs it.
+- LaTeX Workshop recipes: `latexmk` (default), `latexmk (solution)` and `latexmk (document + solution)`. The solution build sets the job name to `<file>-Solution`, so a document can switch on solutions itself, e.g. with the `exam` class:
+
+  ```latex
+  \usepackage{xstring}
+  \IfEndWith*{\jobname}{Solution}{\printanswers}{\noprintanswers}
+  ```
+
+  Documents without such a switch simply get a second, identical PDF.
 
 ## Development
 

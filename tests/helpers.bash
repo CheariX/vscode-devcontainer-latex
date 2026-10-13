@@ -61,3 +61,53 @@ assert_pdf_font() { # <file.pdf> <font>
     return 1
   fi
 }
+
+assert_pdf_lacks() { # <file.pdf> <text>
+  if pdftotext "$1" - | grep -qF -- "$2"; then
+    echo "# '$2' unexpectedly in the text of $1" >&2
+    return 1
+  fi
+}
+
+# devcontainer.metadata label as JSON: from the image (`make test` passes it via
+# DEVCONTAINER_METADATA), otherwise parsed from the Containerfile (`make test-local`)
+devcontainer_metadata() {
+  local containerfile="${BATS_TEST_DIRNAME}/../Containerfile"
+  if [[ -n ${DEVCONTAINER_METADATA:-} ]]; then
+    printf '%s\n' "${DEVCONTAINER_METADATA}"
+  elif [[ -f ${containerfile} ]]; then
+    sed -n "/^LABEL devcontainer.metadata='/,/^]'/p" "${containerfile}" \
+      | sed -e "s/^LABEL devcontainer.metadata='//" -e "s/^]'$/]/" -e 's/ *\\$//'
+  else
+    return 1
+  fi
+}
+
+# All VS Code settings of the label, merged in order like the Dev Containers CLI
+vscode_settings() {
+  devcontainer_metadata | jq -e '[.[].customizations.vscode.settings // {}] | add'
+}
+
+# Run a LaTeX Workshop tool from the label like VS Code does: run_tool <tool> <file.tex>
+run_tool() {
+  local tool=$1 doc=${PWD}/${2%.tex} cmd arg args=()
+  cmd=$(vscode_settings | jq -er --arg t "${tool}" '."latex-workshop.latex.tools"[] | select(.name == $t) | .command')
+  while IFS= read -r arg; do
+    arg=${arg//%DOCFILE%/${doc##*/}}
+    arg=${arg//%DOC%/${doc}}
+    arg=${arg//%OUTDIR%/${PWD}}
+    args+=("${arg}")
+  done < <(vscode_settings | jq -r --arg t "${tool}" '."latex-workshop.latex.tools"[] | select(.name == $t) | .args[]')
+  if ! "${cmd}" "${args[@]}" >"${tool}.out" 2>&1; then
+    echo "# tool ${tool} failed: ${cmd} ${args[*]}" >&2
+    tail -50 "${tool}.out" >&2
+    return 1
+  fi
+}
+
+run_recipe() { # <recipe> <file.tex>
+  local tool
+  for tool in $(vscode_settings | jq -r --arg r "$1" '."latex-workshop.latex.recipes"[] | select(.name == $r) | .tools[]'); do
+    run_tool "${tool}" "$2" || return 1
+  done
+}
